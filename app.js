@@ -16,7 +16,8 @@ const S = { all: {}, own: {}, loaded: false, board: cfg.board || 'Leitung', msg:
 
 /* ----- Anmeldung bei Dropbox (PKCE, ohne Geheimnis im Browser) ----- */
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const redirect = () => location.origin + location.pathname;
+/* Immer dieselbe Rückleitungs-Adresse: ohne „index.html“, in Kleinbuchstaben (GitHub Pages achtet nicht auf Groß-/Kleinschreibung des Repos) */
+const redirect = () => (location.origin + location.pathname.replace(/index\.html$/, '')).toLowerCase();
 async function connect() {
   const verifier = b64(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
