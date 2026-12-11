@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JF">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef1f4">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>JF mobil</title>
+<style>
+:root{--ink:#16222e;--mut:#5d6b78;--line:#d5dce3;--bg:#eef1f4;--card:#fff;--dark:#16222e;--ok:#1d7a46;--warn:#b3261e;--blue:#1b7fa6}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+main{max-width:640px;margin:0 auto;padding:12px 14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+h1{font-size:1.25rem;margin:0}
+h2{font-size:.82rem;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin:20px 0 8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.primary{background:var(--dark);border-color:var(--dark);color:#fff}
+button.ghost{border-color:transparent;background:transparent;color:var(--mut)}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);-webkit-appearance:none;appearance:none}
+textarea{min-height:96px;resize:vertical}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235d6b78' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+label{display:block;font-size:.8rem;color:var(--mut);margin:10px 0 4px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.tabs button{white-space:nowrap;flex:0 0 auto}
+.tabs button.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--warn);color:#fff;font-size:.75rem;line-height:20px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.card.plan{border-left-color:#8a6d1a}.card.done{border-left-color:var(--ok)}
+.kind{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.title{font-weight:600;margin:2px 0}
+.meta{font-size:.85rem;color:var(--mut)}
+.note{white-space:pre-wrap;font-size:.92rem;margin:6px 0 0}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.75rem;background:#e3f4ea;color:var(--ok);margin-bottom:4px}
+.pill.red{background:#fde7e6;color:var(--warn)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.msg{padding:10px 12px;border-radius:10px;background:#fff3cd;margin:10px 0}.msg.err{background:#fde7e6;color:var(--warn)}
+details summary{min-height:36px;display:flex;align-items:center;color:var(--mut);cursor:pointer}
+.empty{color:var(--mut);font-size:.9rem;padding:2px 0 6px}
+.small{font-size:.8rem;color:var(--mut)}a{color:var(--blue)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
