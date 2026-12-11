@@ -45,9 +45,21 @@ async function access() {
 /* ----- Dropbox-Dateien ----- */
 const folder = () => '/' + String(cfg.folder || '').replace(/^\/+|\/+$/g, '');
 const ascii = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+/* Dropbox-Team mit Team-Bereich: Pfade gelten sonst nur im eigenen Mitgliederordner. Deshalb einmal die Wurzel des Kontos holen
+   und alle Aufrufe darauf beziehen (Dropbox-API-Path-Root), damit „/JerryHelper/…“ wie im Finder gefunden wird. */
+async function hdr(extra) {
+  const h = { Authorization: 'Bearer ' + await access(), ...extra };
+  if (cfg.root === undefined) {
+    const r = await fetch(API.rpc + '/2/users/get_current_account', { method: 'POST', headers: { Authorization: h.Authorization } });
+    const d = await r.json().catch(() => ({})); const ri = d.root_info || {};
+    cfg.root = ri.root_namespace_id && ri.root_namespace_id !== ri.home_namespace_id ? ri.root_namespace_id : ''; save();
+  }
+  if (cfg.root) h['Dropbox-API-Path-Root'] = JSON.stringify({ '.tag': 'root', root: cfg.root });
+  return h;
+}
 async function rpc(path, body) {
-  const r = await fetch(API.rpc + path, { method: 'POST', headers: { Authorization: 'Bearer ' + await access(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error_summary || ('Dropbox: Fehler ' + r.status)); return d;
+  const r = await fetch(API.rpc + path, { method: 'POST', headers: await hdr({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(/not_found/.test(d.error_summary || '') ? `Den Ordner „${folder()}“ gibt es in deiner Dropbox nicht. Unten bei „Ordner ändern“ den Pfad ab der Dropbox-Wurzel eintragen, so wie er im Finder unter „Dropbox“ steht.` : (d.error_summary || ('Dropbox: Fehler ' + r.status))); return d;
 }
 async function listFiles() {
   let d = await rpc('/2/files/list_folder', { path: folder() === '/' ? '' : folder() }); const out = [...d.entries];
@@ -55,11 +67,11 @@ async function listFiles() {
   return out.filter(e => e['.tag'] === 'file' && /^(jf|jfa)-.+\.json$/.test(e.name));
 }
 async function download(name) {
-  const r = await fetch(API.content + '/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await access(), 'Dropbox-API-Arg': ascii({ path: `${folder()}/${name}` }) } });
+  const r = await fetch(API.content + '/2/files/download', { method: 'POST', headers: await hdr({ 'Dropbox-API-Arg': ascii({ path: `${folder()}/${name}` }) }) });
   if (!r.ok) throw new Error('Datei ' + name + ' nicht lesbar (' + r.status + ').'); return r.text();
 }
 async function upload(name, text) {
-  const r = await fetch(API.content + '/2/files/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + await access(), 'Dropbox-API-Arg': ascii({ path: `${folder()}/${name}`, mode: 'overwrite', mute: true }), 'Content-Type': 'application/octet-stream' }, body: text });
+  const r = await fetch(API.content + '/2/files/upload', { method: 'POST', headers: await hdr({ 'Dropbox-API-Arg': ascii({ path: `${folder()}/${name}`, mode: 'overwrite', mute: true }), 'Content-Type': 'application/octet-stream' }), body: text });
   if (!r.ok) throw new Error('Speichern in Dropbox fehlgeschlagen (' + r.status + ').');
 }
 let queue = Promise.resolve();
@@ -120,12 +132,14 @@ function render() {
   <details ${S.addOpen ? 'open' : ''}><summary>+ Erläuterung hinzufügen</summary><textarea id="nt"></textarea></details>
   <div style="margin-top:8px"><button class="primary" id="add" style="width:100%">Einbringen</button></div></div>
   ${!S.loaded ? '<div class="empty" style="margin-top:14px">Lade …</div>' : sec('Zu besprechen', v.inbox, 'inbox') + (v.planDue.length ? sec('Planungsthemen heute', v.planDue, 'plan') : '') + sec('In Arbeit', work, 'work') + sec('Zur Kenntnisnahme', v.info, 'info')}
-  <p class="small" style="margin-top:20px">Angemeldet als ${esc(cfg.me)} · <a href="#" id="out">Von Dropbox trennen</a></p>`;
+  <details style="margin-top:20px" ${S.err ? 'open' : ''}><summary>Ordner ändern</summary><div class="box"><label for="fd" style="margin-top:0">Ordner „Projektmanagement“ in Dropbox</label><input id="fd" value="${esc(cfg.folder)}" autocapitalize="off" autocorrect="off"><div style="margin-top:8px"><button id="fdok" style="width:100%">Übernehmen</button></div></div></details>
+  <p class="small">Angemeldet als ${esc(cfg.me)} · <a href="#" id="out">Von Dropbox trennen</a></p>`;
   $.querySelector('#t').value = keep.t; $.querySelector('#nt').value = keep.nt; S.addOpen = !!keep.nt;
   $.querySelector('#sync').onclick = () => sync(true);
   const on = $.querySelector('.tabs .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   $.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { S.board = b.dataset.b; cfg.board = S.board; save(); S.msg = ''; render(); });
-  $.querySelector('#out').onclick = e => { e.preventDefault(); delete cfg.refresh; delete cfg.access; save(); S.loaded = false; render(); };
+  $.querySelector('#fdok').onclick = () => { cfg.folder = $.querySelector('#fd').value.trim(); save(); S.loaded = false; S.all = {}; S.own = {}; sync(true); };
+  $.querySelector('#out').onclick = e => { e.preventDefault(); delete cfg.refresh; delete cfg.access; delete cfg.root; save(); S.loaded = false; render(); };
   $.querySelector('#add').onclick = async () => {
     try { const t = newTopic({ text: $.querySelector('#t').value, note: $.querySelector('#nt').value, board: S.board, from: cfg.me }, today()); S.busy = true; await saveRecs([t]); $.querySelector('#t').value = ''; $.querySelector('#nt').value = ''; S.msg = 'Thema im JF ' + S.board + ' eingebracht.'; S.err = ''; }
     catch (e) { S.err = e.message; S.msg = ''; }
