@@ -14,7 +14,7 @@ export const SCHEMES = { '50-50': [50, 50], '10-40-50': [10, 40, 50] };
 /* Eigenes Zahlungsschema (scheme 'custom', Prozente in p.custom): bis zu STEP_MAX Raten */
 export const STEP_MAX = 6;
 export const schemePcts = p => SCHEMES[p.scheme] || (p.scheme === 'custom' && Array.isArray(p.custom) && p.custom.length ? p.custom : null);
-/* Auslöser einer Rate : '' = festes Datum von Hand; sonst Termin des Auslösers plus Zahlungsziel in Tagen.
+/* Auslöser einer Rate (Ben, 30.11.2026): '' = festes Datum von Hand; sonst Termin des Auslösers plus Zahlungsziel in Tagen.
    Bis der Auslöser erreicht ist, gilt der geplante Termin aus dem Zeitplan */
 export const TRIGGERS = { '': 'festes Datum', contract: 'Vertrag unterzeichnet', print: 'Druckdaten abgegeben', eproof: 'Eproofs freigegeben', sample: 'Sample freigegeben', crd: 'Ware fertig (CRD)', arrival: 'Ankunft am Hafen' };
 export const PAY_DAYS = [0, 14, 30];

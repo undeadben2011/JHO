@@ -9,16 +9,20 @@ export const PROJECT_KINDS = { neu: 'Neues Spiel', reprint: 'Reprint' };
 /* Ablauf zur Projektart: der erste Ablauf der Vorlage, der dafür gilt; sonst der erste Ablauf überhaupt (match = false) */
 export const flowForKind = (tpl, kind) => { const f = tpl.flows.find(x => x.kind && x.kind === kind); return f ? { flow: f, match: true } : { flow: tpl.flows[0] || null, match: false }; };
 export const ROLES = { red: 'Redaktion', gfx: 'Grafik', lek: 'Lektorat' };
-/* Ablauf-Aufgaben, die eine andere Person erledigt : statt des Hakens ein Knopf „schicken“; erledigt sie die Person, wird abgehakt.
+/* Ablauf-Aufgaben, die eine andere Person erledigt (Ben, 08.12.2026): statt des Hakens ein Knopf „schicken“; erledigt sie die Person, wird abgehakt.
    Vorerst nur die Grafik (Person aus dem Projekt: designer). */
 export const TO_ROLES = { gfx: 'Grafik' };
+/* „erledigt von“ einer Ablauf-Aufgabe: 'gfx' (Grafik des Projekts, Arbeitslast) oder 'team:<Team>' (Ben, 11.12.2026: als To-Do in den
+   Team-Eingang oder an eine Person des Teams; erledigt sich mit dem To-Do) */
+export const roleTeam = to => /^team:[^,]{1,40}$/.test(String(to || '')) ? String(to).slice(5) : '';
+export const roleName = to => TO_ROLES[to] || (roleTeam(to) ? 'Team ' + roleTeam(to) : '');
 /* Grafikstatus: feste Bedeutung, die Bezeichnung ist in den Vorlagen änderbar */
 export const GFX = { give: 'BEARBEITEN', work: 'IN BEARBEITEN', ready: 'ABNAHMEBEREIT', back: 'REDAKTION' };
 /* Dringlichkeit der Übergabe in Werktagen (Mo–Fr, ohne Feiertage) */
 export const URGENCY = { today: { n: 'Noch heute', d: 0 }, three: { n: 'Binnen 3 Werktagen', d: 3 }, week: { n: 'Im Laufe der Woche', d: 5 } };
 /* Timeline-Abschnitte, die ein Datenstatus setzen kann (Beginn des Abschnitts); Approval wird nur angezeigt (Abgabetermin bleibt Plan) */
 export const PM_STEPS = ['gfx', 'qa', 'appr'];
-/* Feste Milestones : umbenennbar, nicht löschbar. Mit step setzen sie den Beginn eines Timeline-Abschnitts,
+/* Feste Milestones (Ben, 30.11.2026): umbenennbar, nicht löschbar. Mit step setzen sie den Beginn eines Timeline-Abschnitts,
    die übrigen sind Auslöser für Zahlungsraten oder interne Aktionen. [key, Name, step, alte Namen] */
 export const MS_FIXED = [
   ['data', 'Daten erhalten', 'trans', /^Daten erhalten/i],
@@ -37,6 +41,9 @@ const msStep = key => (MS_FIXED.find(x => x[0] === key) || [])[2] || '';
 /* Milestones, die ein Datenstatus setzen kann (wenn alle Dateien ihn haben) */
 export const DS_MS = ['trans', 'print'];
 const TPL_V = 2;
+/* Blocker (Ben, 12.12.2026): Eine Aufgabe kann einen Milestone oder den VBA-Start sperren. Solange sie nicht erledigt ist,
+   lässt sich der Milestone nicht setzen und die VBA im Launch-Planer nicht starten (blocks = Milestone-id oder 'vba'). */
+export const BLOCK_VBA = 'vba';
 /* Eine laufende Uhr gilt nach so vielen Stunden als vergessen */
 export const CLOCK_LIMIT_H = 10;
 
@@ -86,9 +93,10 @@ export function normalizeTemplates(raw) {
   ms.forEach(m => { m.step = msStep(m.key); });
   const byName = Object.fromEntries(ms.map(m => [m.name, m.id])), msIds = new Set(ms.map(m => m.id));
   /* Aufgaben verweisen über die id auf ihren Milestone (früher über den Namen) */
+  const blk = v => v === BLOCK_VBA || msIds.has(v) ? v : '';
   const taskMs = v => { const t = str(v, 120); return msIds.has(t) ? t : byName[t] || ''; };
   const flows = arr(r.flows).map(f => ({ id: id(f.id), name: str(f.name, 120), kind: PROJECT_KINDS[f.kind] ? f.kind : '', phases: arr(f.phases).map(p => ({ id: id(p.id), name: str(p.name, 120),
-    tasks: arr(p.tasks).map(t => ({ id: id(t.id), name: str(t.name), hint: str(t.hint), milestone: taskMs(t.milestone), to: TO_ROLES[t.to] ? t.to : '' })).filter(t => t.name) })).filter(p => p.name) })).filter(f => f.name);
+    tasks: arr(p.tasks).map(t => ({ id: id(t.id), name: str(t.name), hint: str(t.hint), milestone: taskMs(t.milestone), to: TO_ROLES[t.to] || roleTeam(t.to) ? t.to : '', person: roleTeam(t.to) ? str(t.person, 80) : '', blocks: blk(t.blocks) })).filter(t => t.name) })).filter(p => p.name) })).filter(f => f.name);
   { const seen = new Set(); flows.forEach(f => { if (seen.has(f.id)) f.id = uid(); seen.add(f.id); }); } /* Kopierte Abläufe hatten dieselbe id */
   /* Datenstatus: step = Abschnitt beginnt mit der ersten Datei; ms = fester Milestone ist erreicht, wenn alle Dateien den Status haben.
      Eine Quelle je Termin: doppelte Verknüpfungen fallen weg */
@@ -105,7 +113,7 @@ export function normalizeTemplates(raw) {
   ds.forEach(d => { ['step', 'ms'].forEach(k => { if (!d[k]) return; const t = k + ':' + d[k]; if (seen.has(t)) d[k] = ''; else seen.add(t); }); });
   /* Vorbereitung: Aufgaben vor dem Projektstart; ohne Angabe die Standardliste (Milestones über den Namen) */
   const prepRaw = Array.isArray(r.prep) ? r.prep : START_PREP.map(([name, hint, milestone]) => ({ name, hint, milestone }));
-  const prep = prepRaw.map(t => ({ id: id(t.id), name: str(t.name), hint: str(t.hint), milestone: taskMs(t.milestone) })).filter(t => t.name);
+  const prep = prepRaw.map(t => ({ id: id(t.id), name: str(t.name), hint: str(t.hint), milestone: taskMs(t.milestone), blocks: blk(t.blocks) })).filter(t => t.name);
   const g = obj(r.gfx);
   return {
     v: TPL_V, flows, prep, lists: arr(r.lists).map(normList).filter(l => l.name), extras: arr(r.extras).map(normList).filter(l => l.name), milestones: ms, dataStatus: ds,
@@ -127,7 +135,7 @@ export function startTemplates() {
 /* ----- Datensätze und Dateien je Rechner -----
    rec: { id, kind, at, by, del? } mit kind: templates | project | file (Stand einer Datei) | time | talk | clock (Uhr einer Person)
    | task (eigene Aufgabe der Grafik, mit nichts verknüpft) | pre (Vorbereitung eines Spiels vor dem Projektstart, id 'pre-' + Spiel) */
-export const PM_KINDS = ['templates', 'project', 'file', 'time', 'talk', 'clock', 'task', 'pre', 'todo', 'user', 'rights', 'auth', 'lptask', 'auto', 'jf', 'jfset', 'prtask', 'prmeet', 'prin'];
+export const PM_KINDS = ['templates', 'project', 'file', 'time', 'talk', 'clock', 'task', 'pre', 'todo', 'user', 'rights', 'auth', 'lptask', 'auto', 'jf', 'jfset', 'prtask', 'prmeet', 'prin', 'lpacc'];
 /* Jour fixe: eigene Datei jf-<Kennung>.json (Themen, Einstellungen, To-Dos aus dem JF) */
 export const isJfRec = r => !!r && (r.kind === 'jf' || r.kind === 'jfset' || (r.kind === 'todo' && !!r.jf));
 /* Datei eines Datensatzes: 'jfa' (abgeschlossene JF-Themen, eigenes Archiv), 'jf' (Jour fixe) oder 'pm'.
@@ -188,7 +196,7 @@ export function newProject(o, tpl) {
     leader: str(o.leader, 80), translator: str(o.translator, 80), designer: str(o.designer, 80), orderDate: o.orderDate,
     /* Schätzungen in Stunden: Redaktion Pflicht bei der Anlage, Grafik kann der Grafiker nachtragen; beide im Verlauf änderbar */
     estimates: { red, gfx: gfx > 0 ? gfx : null }, estimateLog: [],
-    flow: flow ? { name: flow.name, phases: flow.phases.map(p => ({ id: uid(), name: p.name, tasks: p.tasks.map(t => ({ id: uid(), name: t.name, hint: t.hint, milestone: t.milestone, ...(t.to ? { to: t.to } : {}) })) })) } : { name: '', phases: [] },
+    flow: flow ? { name: flow.name, phases: flow.phases.map(p => ({ id: uid(), name: p.name, tasks: p.tasks.map(t => ({ id: uid(), tid: t.id, name: t.name, hint: t.hint, milestone: t.milestone, ...(t.to ? { to: t.to } : {}), ...(t.person ? { person: t.person } : {}), ...(t.blocks ? { blocks: t.blocks } : {}) })) })) } : { name: '', phases: [] },
     milestone: ms, milestones: [...pre, ...(dm ? [{ ...ms, by: str(o.by, 80) }] : [])], groups, created: o.today || null
   };
 }
@@ -227,6 +235,23 @@ export function projectDrafts(games, calcs, list) {
       return { id: x.id, name: x.name || 'Produkt', calc: c ? c.id : '', red: c ? num(c.redHours) : 0, gfx: c ? num(c.grafHours) : 0 }; })
   })).sort((a, b) => a.game.name.localeCompare(b.game.name, 'de'));
 }
+/* Stunden laut Kalkulation (Ben, 15.12.2026: Kalkulation und Projektmanagement abgleichen): aktive Kalkulationen der Produkte des Spiels.
+   Mit Produktgruppen je Gruppe, sonst die Summe. Liefert null, wenn das Spiel keine aktive Kalkulation hat */
+export function calcEstimates(p, calcs) {
+  const cs = Object.values(calcs || {}).filter(c => c.status === 'active' && c.link && c.link.game === p.game.id);
+  if (!cs.length) return null;
+  const h = v => num(v) > 0 ? num(v) : null, sum = k => cs.reduce((a, c) => a + num(c[k]), 0);
+  const groups = Object.fromEntries(p.groups.filter(g => g.type === 'product' && g.product).map(g => { const c = cs.find(k => k.link.product === g.product); return [g.id, c ? { red: h(c.redHours), gfx: h(c.grafHours) } : null]; }));
+  return { red: h(sum('redHours')), gfx: h(sum('grafHours')), groups };
+}
+/* Die Kalkulation ist die Schätzung (Ben, 15.12.2026): Wird sie gerissen, trägt man die neue Schätzung in die Kalkulation ein.
+   Projekt mit den Stunden der Kalkulation statt der eigenen Schätzung (nur fürs Anzeigen und Archivieren, nicht speichern) */
+export function withCalcEstimates(p, ce) {
+  if (!ce) return p;
+  const q = { ...p, groups: p.groups.map(g => g.type === 'product' && g.estimates && ce.groups[g.id] ? { ...g, estimates: { ...ce.groups[g.id] } } : g) };
+  q.estimates = perGroup(q) ? { red: q.groups.reduce((a, g) => a + num((g.estimates || {}).red), 0) || null, gfx: q.groups.reduce((a, g) => a + num((g.estimates || {}).gfx), 0) || null } : { red: ce.red, gfx: ce.gfx };
+  return q;
+}
 /* Schätzung ändern (role red | gfx), mit Verlauf: wer, wann, von, auf */
 export function setEstimate(p, role, h, who, today) {
   if (!['red', 'gfx'].includes(role) || !(num(h) > 0)) return null;
@@ -236,7 +261,7 @@ export function setEstimate(p, role, h, who, today) {
   q.estimateLog = [...arr(q.estimateLog), { role, from: old, to: num(h), by: str(who, 80), date: today }].slice(-100);
   return q;
 }
-/* Verbraucht gegen geschätzt (Stunden); minutes genau. Das Lektorat zählt zur Schätzung der Redaktion */
+/* Verbraucht gegen geschätzt (Stunden); minutes genau. Das Lektorat zählt zur Schätzung der Redaktion (Ben, 28.11.) */
 export function budget(all, p, now) {
   const r = timeSums(all, p, now).roles, e = p.estimates || {}, used = { red: r.red + r.lek, gfx: r.gfx };
   return ['red', 'gfx'].map(k => ({ role: k, used: hours(used[k]), minutes: used[k], estimate: e[k] || null, share: e[k] ? used[k] / 60 / e[k] : null }));
@@ -362,6 +387,17 @@ export function togglePrep(rec, gameId, taskId, tpl, date, who) {
   const out = m ? setMilestone(base, m, date, who) : base;
   return { ...out, id: 'pre-' + gameId, kind: 'pre', game: gameId, tasks };
 }
+/* Offene Blocker für ein Ziel (Milestone-id oder 'vba'): Aufgaben des Projektablaufs und der Vorbereitung des Spiels.
+   p darf fehlen (Spiel ohne Projekt: dann zählt nur die Vorbereitung). Gibt [{ name, where }] zurück. */
+export function blockersOf(all, gameId, p, tpl, target) {
+  if (!target) return [];
+  const pre = preOf(all, gameId), out = [];
+  prepTasks(tpl).forEach(t => { if (t.blocks === target && !prepDone(pre, t.id)) out.push({ name: t.name, where: 'Vorbereitung' }); });
+  if (p) p.flow.phases.forEach(ph => ph.tasks.forEach(t => { if (t.blocks === target && !t.done) out.push({ name: t.name, where: ph.name }); }));
+  return out;
+}
+export const msBlockers = (all, gameId, p, tpl, m) => blockersOf(all, gameId, p, tpl, m && typeof m === 'object' ? m.id : (tpl.milestones.find(x => x.name === m) || {}).id);
+export const blockText = list => list.map(b => `${b.name} (${b.where})`).join(', ');
 export const dataDateOf = (rec, tpl) => {
   const dm = tpl.milestones.find(m => m.key === 'data'), t = dm && prepTasks(tpl).filter(x => x.milestone === dm.id && prepDone(rec, x.id)).pop();
   return t ? rec.tasks[t.id].date : '';
@@ -646,7 +682,7 @@ export function archiveSheets(all, p, tpl, now, today) {
   const logText = t => arr(t.log).map(e => `${dmy(e.date)} ${LOGS[e.what] || e.what}${e.what === 'send' && e.to ? ' an ' + e.to : ''}${e.what === 'back' && e.to ? ' an ' + e.to : ''} (${e.by || '?'})${e.note ? ': ' + e.note : ''}`).join(' · ');
   const flow = [[H('Phase'), H('Schritt'), H('erledigt'), H('von'), H('Weg'), H('zuständig'), H('Verlauf')],
     ...p.flow.phases.flatMap(ph => ph.tasks.map(t => [ph.name, t.name, { date: t.done ? t.done.date : null }, t.done ? t.done.by || '' : '',
-      t.to ? (t.done ? (t.done.hand ? 'von Hand abgehakt' : 'von der Person erledigt') : t.send ? 'unterwegs' : t.back ? 'Rückfrage' : 'offen') : '', t.to ? TO_ROLES[t.to] : '', logText(t)]))];
+      t.to ? (t.done ? (t.done.hand ? 'von Hand abgehakt' : 'von der Person erledigt') : t.send ? 'unterwegs' : t.back ? 'Rückfrage' : 'offen') : '', t.to ? roleName(t.to) : '', logText(t)]))];
   return [{ name: 'Projekt', cols: [34, 22, 14, 12], rows: info, freeze: false },
     { name: 'Zeiten je Person', cols: [26, 44, 14, 12], rows: people },
     { name: 'Dateien', cols: [48, 22, ...tpl.dataStatus.map(() => 13), 13, 12, 12, 12], rows: files },

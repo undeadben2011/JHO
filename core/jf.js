@@ -1,4 +1,4 @@
-/* Jour fixe : tägliche Besprechung je Abteilung und der Leitung.
+/* Jour fixe (Ben, 09.12.2026): tägliche Besprechung je Abteilung und der Leitung.
    Gespeichert in der eigenen Datei jf-<Kennung>.json im Ordner „Projektmanagement“ (siehe isJfRec):
    - kind 'jf': Thema eines JF
      { id, kind, board (Team oder 'Leitung'), type: topic | plan, text, note, from, created (Tag),
@@ -14,7 +14,7 @@ const str = (v, max = 300) => typeof v === 'string' ? v.trim().slice(0, max) : '
 const arr = v => Array.isArray(v) ? v : [];
 const copy = o => JSON.parse(JSON.stringify(o));
 export const LEAD_BOARD = 'Leitung';
-/* JFs, die es gibt; einstellbar unter To-Dos → Einstellungen */
+/* JFs, die es gibt (Ben, 09.12.2026: wie in Monday); einstellbar unter To-Dos → Einstellungen */
 export const START_BOARDS = ['Leitung', 'Marketing', 'Grafik', 'Redaktion', 'Verkauf', 'Vertrieb'];
 export const KEEP_JF_DAYS = 365;
 /* Zur Kenntnisnahme: für alle sichtbar, nach 3 Werktagen gelöscht */
@@ -121,7 +121,7 @@ export function discuss(topic, o, set, today, now) {
   t.state = o.what; t.closed = today; t.result = { what: o.what, by, date: today, note };
   return [t];
 }
-/* Thema an ein Meeting der App „Protokolle“ abgeben : Datensatz prin (die Protokolle übernehmen ihn in den
+/* Thema an ein Meeting der App „Protokolle“ abgeben (Ben, 09.12.2026): Datensatz prin (die Protokolle übernehmen ihn in den
    Themenpool des Meetings), das JF-Thema ist danach abgeschlossen. Meetings kommen aus der App als prmeet. */
 export const prMeetings = all => Object.values(all).filter(r => r.kind === 'prmeet' && !r.del).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(String(b.name), 'de'));
 export function toMeeting(topic, meeting, by, today) {
@@ -198,6 +198,13 @@ export function askMove(t, who, due, note, now) {
     return { ...copy(t), due, log: [...t.log, { by: str(who, 80), at: now, what: 'moved', text: `Deadline ${t.due || '–'} → ${due}${str(note) ? ': ' + str(note, 500) : ''}` }] };
   }
   return { ...copy(t), move: { due, by: str(who, 80), at: now, note: str(note, 500) }, log: [...t.log, { by: str(who, 80), at: now, what: 'moveask', text: `${t.due || '–'} → ${due}${str(note) ? ': ' + str(note, 500) : ''}` }] };
+}
+/* To-Do aus einem JF (Ben, 15.12.2026): der Antrag kommt dort als Thema auf den Tisch, nicht nur in den Eingang */
+export function moveTopic(t, who, due, note, today) {
+  if (!t.jf || !t.board || t.from === who || t.from === t.to) return null;
+  const fd = d => isDate(d) ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '–';
+  return { ...newTopic({ text: `Deadline verschieben: ${t.text}`.slice(0, 200), board: t.board, from: who,
+    note: `${who} beantragt für das To-Do „${t.text}“ (an ${t.to}, vergeben von ${t.from}) eine neue Deadline: ${fd(t.due)} → ${fd(due)}.${str(note) ? '\nBegründung: ' + str(note, 500) : ''}\nBestätigen oder ablehnen kann ${t.from} im Eingang der To-Dos.` }, today), todo: t.id, topic: t.jf };
 }
 export function answerMove(t, who, yes, note, now) {
   if (!t.move) return null;
