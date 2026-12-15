@@ -9,11 +9,10 @@ export const PROJECT_KINDS = { neu: 'Neues Spiel', reprint: 'Reprint' };
 /* Ablauf zur Projektart: der erste Ablauf der Vorlage, der dafür gilt; sonst der erste Ablauf überhaupt (match = false) */
 export const flowForKind = (tpl, kind) => { const f = tpl.flows.find(x => x.kind && x.kind === kind); return f ? { flow: f, match: true } : { flow: tpl.flows[0] || null, match: false }; };
 export const ROLES = { red: 'Redaktion', gfx: 'Grafik', lek: 'Lektorat' };
-/* Ablauf-Aufgaben, die eine andere Person erledigt (Ben, 08.12.2026): statt des Hakens ein Knopf „schicken“; erledigt sie die Person, wird abgehakt.
+/* Ablauf-Aufgaben, die eine andere Person erledigt: statt des Hakens ein Knopf „schicken“; erledigt sie die Person, wird abgehakt.
    Vorerst nur die Grafik (Person aus dem Projekt: designer). */
 export const TO_ROLES = { gfx: 'Grafik' };
-/* „erledigt von“ einer Ablauf-Aufgabe: 'gfx' (Grafik des Projekts, Arbeitslast) oder 'team:<Team>' (Ben, 11.12.2026: als To-Do in den
-   Team-Eingang oder an eine Person des Teams; erledigt sich mit dem To-Do) */
+/* „erledigt von“ einer Ablauf-Aufgabe: 'gfx' (Grafik des Projekts, Arbeitslast) oder 'team:<Team>' */
 export const roleTeam = to => /^team:[^,]{1,40}$/.test(String(to || '')) ? String(to).slice(5) : '';
 export const roleName = to => TO_ROLES[to] || (roleTeam(to) ? 'Team ' + roleTeam(to) : '');
 /* Grafikstatus: feste Bedeutung, die Bezeichnung ist in den Vorlagen änderbar */
@@ -22,7 +21,7 @@ export const GFX = { give: 'BEARBEITEN', work: 'IN BEARBEITEN', ready: 'ABNAHMEB
 export const URGENCY = { today: { n: 'Noch heute', d: 0 }, three: { n: 'Binnen 3 Werktagen', d: 3 }, week: { n: 'Im Laufe der Woche', d: 5 } };
 /* Timeline-Abschnitte, die ein Datenstatus setzen kann (Beginn des Abschnitts); Approval wird nur angezeigt (Abgabetermin bleibt Plan) */
 export const PM_STEPS = ['gfx', 'qa', 'appr'];
-/* Feste Milestones (Ben, 30.11.2026): umbenennbar, nicht löschbar. Mit step setzen sie den Beginn eines Timeline-Abschnitts,
+/* Feste Milestones: umbenennbar, nicht löschbar. Mit step setzen sie den Beginn eines Timeline-Abschnitts,
    die übrigen sind Auslöser für Zahlungsraten oder interne Aktionen. [key, Name, step, alte Namen] */
 export const MS_FIXED = [
   ['data', 'Daten erhalten', 'trans', /^Daten erhalten/i],
@@ -41,7 +40,7 @@ const msStep = key => (MS_FIXED.find(x => x[0] === key) || [])[2] || '';
 /* Milestones, die ein Datenstatus setzen kann (wenn alle Dateien ihn haben) */
 export const DS_MS = ['trans', 'print'];
 const TPL_V = 2;
-/* Blocker (Ben, 12.12.2026): Eine Aufgabe kann einen Milestone oder den VBA-Start sperren. Solange sie nicht erledigt ist,
+/* Blocker: Eine Aufgabe kann einen Milestone oder den VBA-Start sperren. Solange sie nicht erledigt ist,
    lässt sich der Milestone nicht setzen und die VBA im Launch-Planer nicht starten (blocks = Milestone-id oder 'vba'). */
 export const BLOCK_VBA = 'vba';
 /* Eine laufende Uhr gilt nach so vielen Stunden als vergessen */
@@ -235,7 +234,7 @@ export function projectDrafts(games, calcs, list) {
       return { id: x.id, name: x.name || 'Produkt', calc: c ? c.id : '', red: c ? num(c.redHours) : 0, gfx: c ? num(c.grafHours) : 0 }; })
   })).sort((a, b) => a.game.name.localeCompare(b.game.name, 'de'));
 }
-/* Stunden laut Kalkulation (Ben, 15.12.2026: Kalkulation und Projektmanagement abgleichen): aktive Kalkulationen der Produkte des Spiels.
+/* Stunden laut Kalkulation: aktive Kalkulationen der Produkte des Spiels.
    Mit Produktgruppen je Gruppe, sonst die Summe. Liefert null, wenn das Spiel keine aktive Kalkulation hat */
 export function calcEstimates(p, calcs) {
   const cs = Object.values(calcs || {}).filter(c => c.status === 'active' && c.link && c.link.game === p.game.id);
@@ -244,7 +243,7 @@ export function calcEstimates(p, calcs) {
   const groups = Object.fromEntries(p.groups.filter(g => g.type === 'product' && g.product).map(g => { const c = cs.find(k => k.link.product === g.product); return [g.id, c ? { red: h(c.redHours), gfx: h(c.grafHours) } : null]; }));
   return { red: h(sum('redHours')), gfx: h(sum('grafHours')), groups };
 }
-/* Die Kalkulation ist die Schätzung (Ben, 15.12.2026): Wird sie gerissen, trägt man die neue Schätzung in die Kalkulation ein.
+/* Die Kalkulation ist die Schätzung: Wird sie gerissen, trägt man die neue Schätzung in die Kalkulation ein.
    Projekt mit den Stunden der Kalkulation statt der eigenen Schätzung (nur fürs Anzeigen und Archivieren, nicht speichern) */
 export function withCalcEstimates(p, ce) {
   if (!ce) return p;
@@ -261,7 +260,7 @@ export function setEstimate(p, role, h, who, today) {
   q.estimateLog = [...arr(q.estimateLog), { role, from: old, to: num(h), by: str(who, 80), date: today }].slice(-100);
   return q;
 }
-/* Verbraucht gegen geschätzt (Stunden); minutes genau. Das Lektorat zählt zur Schätzung der Redaktion (Ben, 28.11.) */
+/* Verbraucht gegen geschätzt (Stunden); minutes genau. Das Lektorat zählt zur Schätzung der Redaktion */
 export function budget(all, p, now) {
   const r = timeSums(all, p, now).roles, e = p.estimates || {}, used = { red: r.red + r.lek, gfx: r.gfx };
   return ['red', 'gfx'].map(k => ({ role: k, used: hours(used[k]), minutes: used[k], estimate: e[k] || null, share: e[k] ? used[k] / 60 / e[k] : null }));

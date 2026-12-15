@@ -1,4 +1,4 @@
-/* To-Dos (Ben, 03.12.2026): eigene und vergebene Aufgaben, Eingang mit Bestätigen, Rückfrage mit Verlauf, Wiederholung.
+/* To-Dos: eigene und vergebene Aufgaben, Eingang mit Bestätigen, Rückfrage mit Verlauf, Wiederholung.
    Datensatz kind 'todo' im Ordner „Projektmanagement“:
    { id, kind, text, to, from, due, ref: { type, id, name } | null, prio, note, repeat: { unit, n } | null,
      state: new (wartet im Eingang von „with“) | open | ask (Rückfrage, liegt bei „with“) | done, with, askBy, log: [{ by, at, what, text }], created, doneAt }
@@ -14,7 +14,7 @@ export const KEEP_DONE_DAYS = 90;
 const entry = (by, now, what, text) => ({ by: str(by, 80), at: now, what, ...(str(text, 2000) ? { text: str(text, 2000) } : {}) });
 const normRepeat = r => r && REPEAT_UNITS[r.unit] ? { unit: r.unit, n: Math.max(1, Math.min(99, Math.round(Number(r.n) || 1))) } : null;
 
-/* Tags (Ben, 08.12.2026): freie Schlagwörter wie „Messe26“; getrennt mit Komma oder „#“, ohne Unterschied nach Groß-/Kleinschreibung */
+/* Tags: freie Schlagwörter wie „Messe26“; getrennt mit Komma oder „#“, ohne Unterschied nach Groß-/Kleinschreibung */
 export const tagKey = t => String(t || '').toLocaleLowerCase('de').replace(/\s+/g, '');
 export function normTags(v) {
   const out = [], src = Array.isArray(v) ? v : String(v || '').replace(/#/g, ',').split(/[,;\n]+/);
@@ -128,7 +128,7 @@ export function pmMirror(all, me, today) {
     out.dated.push({ type: 'gfx', project: r.project, leaf: r.leaf, file: r.file, title: fileTitle(r.project, r.leaf), due: r.due, running: cur === r.leaf.id });
   }));
   /* Aufgaben aus dem Launch-Planer (Datei launch-planer.json im Ordner, nur lesend; abgehakt wird im Launch-Planer) */
-  /* Ben, 13.12.2026: Eine Aufgabe taucht auf, sobald sie begonnen werden kann (Start), und zeigt ihre Deadline. Sie kommt erst in den Eingang;
+  /* Eine Aufgabe taucht auf, sobald sie begonnen werden kann (Start), und zeigt ihre Deadline. Sie kommt erst in den Eingang;
      wer sie aktiv übernimmt (Datensatz lpacc), hat sie in der Woche bzw. im Monat nach Fälligkeit. Vor dem Start: nur unter „Startet später“. */
   Object.values(all).filter(r => r.kind === 'lptask' && !r.del && r.owner === me && isDate(r.due)).forEach(r => {
     const start = isDate(r.start) ? r.start : addDays(r.due, -7), m = { type: 'lp', task: r, title: `${r.project} › ${r.name}`, due: r.due, start: r.start };
@@ -140,7 +140,7 @@ export function pmMirror(all, me, today) {
   /* Aufgaben aus der App „Protokolle“ (Datei protokolle.json im Ordner, nur lesend; bestätigt wird in den Protokollen) */
   Object.values(all).filter(r => r.kind === 'prtask' && !r.del && r.owner === me && isDate(r.due)).forEach(r =>
     out.dated.push({ type: 'pr', task: r, title: r.title, due: r.due }));
-  /* Projekte mit offenen Ablauf-Aufgaben nur als Kachel (Ben, 03.12.); abgehakt wird im Projektmanagement */
+  /* Projekte mit offenen Ablauf-Aufgaben nur als Kachel; abgehakt wird im Projektmanagement */
   projects(all).filter(p => p.leader === me || p.translator === me).forEach(p => {
     const ph = (p.flow.phases || []).find(x => x.tasks.some(t => !t.done)); if (!ph) return;
     out.flow.push({ type: 'flow', project: p, phase: ph, open: ph.tasks.filter(t => !t.done).length, all: (p.flow.phases || []).reduce((n, x) => n + x.tasks.filter(t => !t.done).length, 0) });
